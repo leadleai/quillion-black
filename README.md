@@ -1,36 +1,213 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Quillion Black
 
-## Getting Started
+A paid, timed reasoning test (10 questions, 2 minutes). A score of 90+ unlocks
+paid registration for an upcoming skill-based riddle challenge, The Riddle.
 
-First, run the development server:
+Next.js 16 (App Router) · TypeScript · Tailwind CSS 4 · Supabase (Postgres) ·
+Razorpay (Orders API + Checkout.js) · Resend · deploys to Vercel.
+
+---
+
+## Run it locally
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+npm install
+npm run dev            # http://localhost:3000
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+That's enough to walk through the whole flow. **Under `npm run dev`, any service
+whose keys are missing is replaced by a clearly-labelled local stand-in:**
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+| Missing | Stand-in (dev only) |
+| --- | --- |
+| Razorpay keys | `/dev/checkout`: a simulator page that signs a fake payment, which then goes through the real signature check in `/api/payments/verify` |
+| Supabase keys | A file store at `.data/dev-store.json` that enforces the same rules (unique email, one attempt per payment, no re-answering) |
+| Resend key | Emails are saved to `.data/outbox` and shown at `/dev/outbox` |
+| `ADMIN_PASSWORD` | `/admin` password is `admin` |
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+A production build (`npm run build && npm start`, or Vercel) **refuses to run
+without every key** and never uses a stand-in. `/dev/*` returns 404 once real
+keys are set.
 
-## Learn More
+Delete `.data/` to start afresh.
 
-To learn more about Next.js, take a look at the following resources:
+---
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Set up the real services
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+### 1. Supabase
+1. Create a project at supabase.com.
+2. In the SQL editor, run **`supabase/schema.sql`** (safe to re-run).
+3. From Project Settings → API, copy the **URL** and the **service_role key**
+   into `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY`.
 
-## Deploy on Vercel
+Row Level Security is on with no policies, so the public anon key can do
+nothing. The app uses the service key on the server only.
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+### 2. Razorpay (start in TEST mode)
+1. Dashboard → Account & Settings → API Keys → generate **test** keys
+   (`rzp_test_…`) → `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`.
+2. Dashboard → Webhooks → add `https://YOUR-DOMAIN/api/webhooks/razorpay`
+   with events **`payment.captured`, `payment.failed`, `refund.processed`**, and
+   a secret of your choice → `RAZORPAY_WEBHOOK_SECRET`.
+   (Webhooks can't reach `localhost`. Test them on a Vercel preview, or through
+   a tunnel such as `ngrok`.)
+3. Leave `RAZORPAY_MULTI_CURRENCY=false` unless International Payments and
+   multi-currency are enabled on your account (see *Currency* below).
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Test cards and UPI ids: https://razorpay.com/docs/payments/payments/test-card-upi-details/
+
+### 3. Resend
+1. Add and verify your sending domain.
+2. Create an API key → `RESEND_API_KEY`.
+3. Set `EMAIL_FROM` to an address on that domain. The sender name is always
+   "Quillion Black".
+
+### 4. Secrets
+- `APP_SECRET`: 32+ random characters. Signs test-attempt links and admin
+  sessions. Generate one with
+  `node -e "console.log(require('crypto').randomBytes(32).toString('base64url'))"`.
+- `ADMIN_PASSWORD`: the password for `/admin`.
+
+Copy `.env.example` to `.env.local` for local use. On Vercel, add the same
+variables in Project → Settings → Environment Variables.
+
+---
+
+## Environment variables
+
+| Variable | Required | Purpose |
+| --- | --- | --- |
+| `SITE_URL` | yes | Public address used in email links, e.g. `https://quillionblack.com` |
+| `RAZORPAY_KEY_ID` | yes | Razorpay key id (public by design) |
+| `RAZORPAY_KEY_SECRET` | yes | Signs/verifies checkout; calls the Razorpay API |
+| `RAZORPAY_WEBHOOK_SECRET` | yes | Verifies webhook signatures |
+| `RAZORPAY_MULTI_CURRENCY` | no | `true` = charge in the visitor's currency; default `false` = charge INR |
+| `SUPABASE_URL` | yes | Supabase project URL |
+| `SUPABASE_SERVICE_ROLE_KEY` | yes | Server-only database key |
+| `RESEND_API_KEY` | yes | Sends email |
+| `EMAIL_FROM` | yes | Sender address on a Resend-verified domain |
+| `APP_SECRET` | yes | Signs attempt links and admin sessions |
+| `ADMIN_PASSWORD` | yes | `/admin` password |
+
+No secret is ever sent to the browser.
+
+---
+
+## How it works
+
+**Flow:** `/` → `/threshold` (facts, name + email, two checkboxes) → Razorpay
+→ `/trial` → `/verdict/[id]` → (90+) Razorpay → `/sealed/[participantId]`.
+
+**Payments.** Orders are created only on the server (`/api/checkout`), at a
+price computed by the same function that rendered it (`src/lib/money.ts`).
+Nothing unlocks until `/api/payments/verify`:
+1. checks the HMAC-SHA256 of `order_id|payment_id` with the key secret, and
+2. asks Razorpay to confirm the payment is captured, for that order, for that
+   amount (capturing it if only authorised).
+
+The webhook does the same work if the browser closes first. Both paths are
+idempotent, so neither double-issues an attempt nor double-sends email. A
+second registration payment for the same person or email is refunded
+automatically.
+
+**The test.** 60 original questions in `src/lib/questions/bank.ts`: 12 each
+of pattern/matrix, number sequence, logic, verbal analogy and spatial, four at
+each of three difficulties. Each attempt draws two per category, always three
+easy, four medium and three hard, ordered easy → hard, with options shuffled
+per attempt. Matrix and spatial figures are drawn as SVG on the server.
+
+- Correct answers never leave the server; the browser gets only the current
+  question.
+- The server tracks the position. An answer for any position except the next
+  is ignored, so there is no going back or skipping ahead.
+- The deadline is set on the server when the visitor presses Begin (2 minutes,
+  plus 5 seconds of grace for the network). Late answers are not counted; the
+  attempt is scored when time runs out, when the last answer arrives, or
+  whenever it is next read after the deadline.
+- A paid attempt works once and expires 30 days after payment if unused.
+- Retakes open 24 hours after the previous attempt was submitted.
+
+**Score formula** (`src/lib/questions/engine.ts`, also stated in the Terms):
+
+```
+score = round(100 + 15 × (correct − 6) / 1.75), clamped to 55–145
+```
+
+| Correct (of 10) | 0 | 1 | 2 | 3 | 4 | **5** | 6 | 7 | 8 | 9 | 10 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Score | 55 | 57 | 66 | 74 | 83 | **91** | 100 | 109 | 117 | 126 | 134 |
+
+The pass mark is 90, so **5/10 passes**. To make it harder, change
+`SCORE_MEAN`/`SCORE_SD` (and update the example in `/terms`).
+
+**Currency.** The country comes from Vercel's `x-vercel-ip-country` header;
+unknown means INR. Rates come from open.er-api.com (free, no key), cached for
+24 hours, and prices are rounded to clean amounts. With
+`RAZORPAY_MULTI_CURRENCY=true` the order is created in that currency and the
+shown price is what's charged. Otherwise the local price is marked "≈" and the
+exact INR charge is shown before payment. If no rate is available, INR is
+shown, never a guess. The footer switcher overrides the country.
+
+**Who sees what.** The test token is an HMAC-signed id in an httpOnly cookie,
+or in the emailed link. Verdicts open only for the holder of that token.
+Registration needs that same token and a server-recorded score of 90+.
+
+**Rate limiting.** Every API route is limited per IP through the
+`qb_rate_limit` Postgres function, so the limit holds across serverless
+instances. Inputs are validated with Zod. Cookie-carrying POSTs accept only
+`application/json`, which a cross-site form cannot send.
+
+**Admin** (`/admin`). Shows payments, attempts, scores, registrations and
+refunds, with CSV export per table and a **Refund** button that issues a full
+refund through Razorpay. A refund marks the payment refunded, cancels a
+registration it paid for, and voids an unused attempt.
+
+**Operator details** live only in **`site.config.ts`**. They appear only on
+`/contact`, and empty fields are hidden.
+
+**Easter eggs** (spoilers):
+- The landing cursor blinks `READ THE SOURCE` in Morse.
+- The page source has a comment with `Base64 → ROT13 → Vigenère (key QUILL)`,
+  which decodes to `SELECT THE SILENCE BENEATH THE EYE`.
+- Selecting the blank space under the sigil reveals black-on-black text that
+  points to `robots.txt`.
+- `robots.txt` disallows `/ossuary-of-ink`. That hidden page hints at the
+  Konami code, which reveals an extra line on the landing page.
+- A styled message waits in the browser console.
+
+---
+
+## Before going live
+
+- [ ] Fill in **`site.config.ts`**: operator name, address, support email,
+      phone, hours, jurisdiction city. Razorpay's website review expects
+      contact details, terms, refunds, privacy and pricing to be visible.
+- [ ] Create the production Supabase project and run `supabase/schema.sql`.
+- [ ] Switch Razorpay to **live keys** and add the **live webhook**, with the
+      three events and its own secret.
+- [ ] **Enable International Payments** on Razorpay if you want foreign
+      cards. Set `RAZORPAY_MULTI_CURRENCY=true` only once multi-currency is
+      enabled.
+- [ ] Confirm with Razorpay that a paid skill-test leading to a future
+      challenge is acceptable for your merchant category. They may ask for
+      documents.
+- [ ] Verify your sending domain in Resend and set `EMAIL_FROM`.
+- [ ] Set a long random `APP_SECRET` and a strong `ADMIN_PASSWORD`.
+- [ ] Set `SITE_URL` to the real domain.
+- [ ] Make a real ₹99 payment and refund it from `/admin`; check both emails
+      arrive and the webhook marks the refund processed.
+- [ ] If you are GST-registered, check whether receipts need your legal name
+      and GSTIN (the email template has a quiet footer for this).
+- [ ] Read the Terms, Refund and Privacy pages once more against what you
+      actually intend to do. They are written to match this build.
+
+## Commands
+
+```bash
+npm run dev        # development
+npm run build      # production build
+npm start          # serve the production build
+npm run lint
+npx tsc --noEmit   # typecheck
+```

@@ -1,26 +1,247 @@
 @import "tailwindcss";
 
+/* ── Palette & type ───────────────────────────────────────────────
+   Pure black, one off-white, one accent. Nothing else.            */
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --void: #000000;
+  --bone: #e8e4dc;
+  --ash: #8f8a82; /* secondary text — still AA on black */
+  --blood: #8b0000;
+  --blood-glow: #b3121266;
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --color-void: var(--void);
+  --color-bone: var(--bone);
+  --color-ash: var(--ash);
+  --color-blood: var(--blood);
+  --font-mono: var(--font-plex-mono), ui-monospace, monospace;
+  --font-serif: var(--font-cormorant), Georgia, serif;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+html {
+  background: var(--void);
+  color-scheme: dark;
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background: var(--void);
+  color: var(--bone);
+  font-family: var(--font-mono);
+  -webkit-font-smoothing: antialiased;
 }
+
+::selection {
+  background: var(--blood);
+  color: var(--bone);
+}
+
+a:focus-visible,
+button:focus-visible {
+  outline: 1px solid var(--blood);
+  outline-offset: 6px;
+}
+
+/* ── CRT layer: scanlines + vignette ─────────────────────────────── */
+.crt::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  pointer-events: none;
+  background:
+    repeating-linear-gradient(
+      to bottom,
+      rgba(255, 255, 255, 0.025) 0,
+      rgba(255, 255, 255, 0.025) 1px,
+      transparent 1px,
+      transparent 3px
+    ),
+    radial-gradient(ellipse at center, transparent 55%, rgba(0, 0, 0, 0.85) 100%);
+}
+
+/* ── Film grain: one oversized noise tile, moved on the compositor ── */
+.crt::after {
+  content: "";
+  position: fixed;
+  inset: -50%;
+  z-index: 51;
+  pointer-events: none;
+  opacity: 0.07;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+  animation: grain 0.9s steps(6) infinite;
+}
+
+@keyframes grain {
+  0% { transform: translate(0, 0); }
+  17% { transform: translate(-3%, 2%); }
+  33% { transform: translate(2%, -4%); }
+  50% { transform: translate(-4%, -1%); }
+  67% { transform: translate(3%, 3%); }
+  83% { transform: translate(-1%, 4%); }
+  100% { transform: translate(0, 0); }
+}
+
+/* ── Sigil: a slow, irregular flicker (well under 3 flashes/second) ─ */
+.sigil-flicker {
+  animation: sigil 11s linear infinite;
+  filter: drop-shadow(0 0 14px rgba(139, 0, 0, 0.35));
+}
+
+@keyframes sigil {
+  0%, 100% { opacity: 0.92; }
+  31% { opacity: 0.92; }
+  32% { opacity: 0.35; }
+  34% { opacity: 0.88; }
+  58% { opacity: 0.8; }
+  71% { opacity: 0.94; }
+  72% { opacity: 0.5; }
+  76% { opacity: 0.9; }
+}
+
+/* ── Rare glitch on the wordmark ─────────────────────────────────── */
+.glitch {
+  animation: glitch 13s steps(1) infinite;
+}
+
+@keyframes glitch {
+  0%, 100% { transform: none; text-shadow: none; }
+  61% { transform: translateX(2px); text-shadow: -2px 0 var(--blood); clip-path: inset(0 0 45% 0); }
+  61.6% { transform: translateX(-1px); text-shadow: 1px 0 var(--blood); clip-path: inset(40% 0 0 0); }
+  62.2% { transform: none; text-shadow: none; clip-path: none; }
+}
+
+/* ── Slow arrivals ───────────────────────────────────────────────── */
+.fade-late {
+  opacity: 0;
+  animation: fade-in 2.4s ease forwards;
+}
+
+@keyframes fade-in {
+  to { opacity: 1; }
+}
+
+/* Decrypting text: hidden until its script takes over, so it never
+   flashes in plain form first. Without JS the .js class never lands. */
+.js .dec:not(.dec-run) {
+  opacity: 0;
+}
+
+/* ── Terminal cursor (its blink pattern is driven by script) ─────── */
+.cursor {
+  display: inline-block;
+  width: 0.6em;
+  height: 1.05em;
+  vertical-align: -0.15em;
+  background: var(--bone);
+  transition: opacity 40ms linear;
+}
+
+.cursor[data-off="true"] {
+  opacity: 0;
+}
+
+/* ── Quiet links ─────────────────────────────────────────────────── */
+.quiet-link {
+  color: var(--ash);
+  transition: color 1.2s ease, letter-spacing 1.2s ease;
+}
+
+.quiet-link:hover,
+.quiet-link:focus-visible {
+  color: var(--bone);
+  letter-spacing: 0.55em;
+}
+
+/* ── Respect people who asked for stillness ─────────────────────── */
+@media (prefers-reduced-motion: reduce) {
+  .crt::after,
+  .sigil-flicker,
+  .glitch {
+    animation: none;
+  }
+  .fade-late {
+    animation-duration: 0.01s;
+  }
+  .js .dec:not(.dec-run) {
+    opacity: 1;
+  }
+  .quiet-link {
+    transition: none;
+  }
+}
+
+/* ── Readable prose for policy pages ─────────────────────────────── */
+.prose-qb {
+  font-family: var(--font-mono);
+  font-size: 13.5px;
+  line-height: 1.85;
+  color: var(--bone);
+}
+.prose-qb h2 {
+  margin: 2.6em 0 0.8em;
+  font-size: 11px;
+  letter-spacing: 0.3em;
+  text-transform: uppercase;
+  color: var(--ash);
+}
+.prose-qb p { margin: 0 0 1.1em; }
+.prose-qb ul { margin: 0 0 1.2em; padding-left: 1.2em; list-style: "— "; }
+.prose-qb li { margin: 0.35em 0; padding-left: 0.3em; }
+.prose-qb a { color: var(--bone); text-decoration: underline; text-decoration-color: var(--blood); text-underline-offset: 3px; }
+.prose-qb strong { font-weight: 400; color: #fff; }
+.prose-qb table { width: 100%; border-collapse: collapse; margin: 0.5em 0 1.5em; }
+.prose-qb th, .prose-qb td { text-align: left; padding: 0.8em 0.6em 0.8em 0; border-bottom: 1px solid rgba(143, 138, 130, 0.25); vertical-align: top; }
+.prose-qb th { font-weight: 400; font-size: 10px; letter-spacing: 0.25em; text-transform: uppercase; color: var(--ash); }
+
+/* ── Form controls ───────────────────────────────────────────────── */
+.field {
+  width: 100%;
+  background: transparent;
+  border: 0;
+  border-bottom: 1px solid rgba(143, 138, 130, 0.5);
+  padding: 0.7em 0;
+  font-family: var(--font-mono);
+  font-size: 14px;
+  color: var(--bone);
+  border-radius: 0;
+  transition: border-color 0.6s ease;
+}
+.field:focus { outline: none; border-bottom-color: var(--blood); }
+.field::placeholder { color: #5f5b55; }
+
+.btn-ritual {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.8em;
+  border: 1px solid rgba(232, 228, 220, 0.35);
+  padding: 1.05em 2em;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.35em;
+  text-transform: uppercase;
+  color: var(--bone);
+  background: transparent;
+  cursor: pointer;
+  transition: border-color 0.8s ease, background 0.8s ease, color 0.8s ease;
+}
+.btn-ritual:hover:not(:disabled) { border-color: var(--blood); background: rgba(139, 0, 0, 0.12); }
+.btn-ritual:disabled { opacity: 0.4; cursor: default; }
+
+.check { appearance: none; width: 14px; height: 14px; border: 1px solid var(--ash); flex: none; margin-top: 0.25em; cursor: pointer; display: grid; place-content: center; }
+.check:checked { border-color: var(--blood); }
+.check:checked::after { content: ""; width: 6px; height: 6px; background: var(--blood); }
+.check:focus-visible { outline: 1px solid var(--blood); outline-offset: 3px; }
+
+/* ── Test options ────────────────────────────────────────────────── */
+.option {
+  border: 1px solid rgba(143, 138, 130, 0.3);
+  transition: border-color 0.25s ease, background 0.25s ease;
+}
+.option:hover:not(:disabled), .option:focus-visible { border-color: var(--bone); outline: none; }
+.option[data-picked="true"] { border-color: var(--blood); background: rgba(139, 0, 0, 0.18); }
+.figure svg, .option svg { width: 100%; height: auto; display: block; }
+
+/* Terminal print-out */
+.terminal-line { white-space: pre-wrap; }

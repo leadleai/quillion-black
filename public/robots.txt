@@ -1,0 +1,9 @@
+# To the machines: you may look almost everywhere.
+# Not there. Never there.
+
+User-agent: *
+Disallow: /api/
+Disallow: /admin
+Disallow: /trial
+Disallow: /verdict/
+Disallow: /ossuary-of-ink
