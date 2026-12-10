@@ -23,7 +23,6 @@ whose keys are missing is replaced by a clearly-labelled local stand-in:**
 | Razorpay keys | `/dev/checkout`: a themed payment sandbox (marked "Sandbox", collects nothing) that signs a fake payment, which then goes through the real signature check in `/api/payments/verify`. It has a Pay and a Decline button so both outcomes can be tried |
 | Supabase keys | A file store at `.data/dev-store.json` that enforces the same rules (unique email, one attempt per payment, no re-answering) |
 | Resend key | Emails are saved to `.data/outbox` and shown at `/dev/outbox` |
-| `ADMIN_PASSWORD` | `/admin` password is `admin` |
 
 A production build (`npm run build && npm start`, or Vercel) **refuses to run
 without every key** and never uses a stand-in. `/dev/*` returns 404 once real
@@ -88,7 +87,7 @@ variables in Project → Settings → Environment Variables.
 | `RESEND_API_KEY` | yes | Sends email |
 | `EMAIL_FROM` | yes | Sender address on a Resend-verified domain |
 | `APP_SECRET` | yes | Signs attempt links and admin sessions |
-| `ADMIN_PASSWORD` | yes | `/admin` password |
+| `ADMIN_PASSWORD` | no | `/admin` password. If unset, it is `1234`, written in the code (readable by anyone, since this repo is public). Set it to override |
 | `RIDDLE_KEY` | yes | Decrypts The Riddle's pages. Must be the key `npm run riddle:build` used (it is in your `.env.local`) |
 
 No secret is ever sent to the browser.

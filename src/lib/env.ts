@@ -64,8 +64,12 @@ export const env = {
   get riddleKey() {
     return required("RIDDLE_KEY", "The Riddle");
   },
+  /**
+   * WARNING (owner's explicit choice): "1234" is hardcoded and this repo is
+   * public, so anyone can read it. Setting ADMIN_PASSWORD overrides it.
+   */
   get adminPassword() {
-    return required("ADMIN_PASSWORD", "secrets") || (isProd ? "" : "admin");
+    return read("ADMIN_PASSWORD") || "1234";
   },
 };
 
