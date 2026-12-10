@@ -2,6 +2,7 @@ import "server-only";
 import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { devFallback, env } from "./env";
+import { opensAt } from "./riddle/content";
 
 /**
  * Email via Resend's REST API. Sender name is always "Quillion Black".
@@ -87,16 +88,41 @@ export function testLinkBlock(link: string, expiresAt: string) {
   };
 }
 
-export function registrationEmail(p: { to: string; name: string; participantId: string }): Mail {
+function riddleWhen(): { html: string; text: string } {
+  const start = opensAt("start");
+  return start
+    ? { html: `It opens ${esc(fmtDate(start.toISOString()))}. Until then the door below will tell you to wait.`, text: `It opens ${fmtDate(start.toISOString())}.` }
+    : { html: "It is open now.", text: "It is open now." };
+}
+
+function riddleDoor(link: string) {
+  return `<p style="margin:0 0 12px"><a href="${link}" style="color:#e8e4dc;letter-spacing:4px;text-decoration:none;border-bottom:1px solid #8b0000">ENTER&nbsp;THE&nbsp;RIDDLE</a></p>
+<p style="margin:0 0 20px;color:#8f8a82;font-size:11px">This link is yours alone. It lets the device you open it on into The Riddle. Do not share it.</p>`;
+}
+
+export function registrationEmail(p: { to: string; name: string; participantId: string; link: string }): Mail {
+  const when = riddleWhen();
   const html = layout(
     "You have been seen.",
     `<p style="margin:0 0 20px">${esc(p.name)}, your place in The Riddle is sealed.</p>
 <p style="margin:0 0 8px;color:#8f8a82;font-size:11px;letter-spacing:3px">PARTICIPANT</p>
 <p style="margin:0 0 28px;font-size:26px;letter-spacing:4px;color:#e8e4dc">${esc(p.participantId)}</p>
-<p style="margin:0 0 12px">Keep this mark. You will need it.</p>
-<p style="margin:0;color:#8f8a82">The Riddle has not begun. When it does, you will hear from us at this address, and nowhere else.
-If its date changes, you will be told here first. You may ask for a full refund at any time before it begins.</p>`,
+<p style="margin:0 0 20px">Keep this mark. ${when.html}</p>
+${riddleDoor(p.link)}
+${opensAt("start") ? `<p style="margin:0;color:#8f8a82">If its date changes, you will be told here first. You may ask for a full refund at any time before it begins.</p>` : ""}`,
   );
-  const text = `QUILLION BLACK — You have been seen.\n\n${p.name}, your place in The Riddle is sealed.\nParticipant: ${p.participantId}\n\nThe Riddle has not begun. When it does, you will hear from us at this address. You may ask for a full refund at any time before it begins.\n\nQuestions or refunds: ${env.siteUrl}/contact`;
+  const text = `QUILLION BLACK — You have been seen.\n\n${p.name}, your place in The Riddle is sealed.\nParticipant: ${p.participantId}\n\n${when.text}\nYour way in (yours alone, do not share): ${p.link}\n\n${opensAt("start") ? "You may ask for a full refund at any time before it begins.\n\n" : ""}Questions or refunds: ${env.siteUrl}/contact`;
   return { to: p.to, subject: `Your mark: ${p.participantId}`, html, text };
+}
+
+export function riddleEntryEmail(p: { to: string; name: string; participantId: string; link: string }): Mail {
+  const when = riddleWhen();
+  const html = layout(
+    "Your way in.",
+    `<p style="margin:0 0 20px">${esc(p.name)}, you asked to enter The Riddle on another device. ${when.html}</p>
+${riddleDoor(p.link)}
+<p style="margin:0;color:#8f8a82;font-size:11px">Participant ${esc(p.participantId)}. If you did not ask for this, you can ignore it.</p>`,
+  );
+  const text = `QUILLION BLACK — Your way in.\n\n${when.text}\n${p.link}\n\nParticipant ${p.participantId}. If you did not ask for this, ignore it.`;
+  return { to: p.to, subject: "Your way into The Riddle", html, text };
 }

@@ -1,11 +1,13 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { checkout } from "@/components/checkout";
 
 /** Name and email only, two honest checkboxes, then payment. */
 export function ThresholdForm({ chargeDisplay }: { chargeDisplay: string }) {
+  const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -22,6 +24,7 @@ export function ThresholdForm({ chargeDisplay }: { chargeDisplay: string }) {
         adult: f.get("adult") === "on",
         agree: f.get("agree") === "on",
       },
+      router.push,
       () => setBusy(false),
     );
     if (err) {
@@ -75,7 +78,7 @@ export function ThresholdForm({ chargeDisplay }: { chargeDisplay: string }) {
       )}
 
       <button type="submit" disabled={busy} className="btn-ritual w-full sm:w-auto">
-        {busy ? "Opening…" : `Pay ${chargeDisplay} and continue`}
+        {busy ? "Opening the gate…" : `Pay ${chargeDisplay} and continue`}
       </button>
     </form>
   );

@@ -2,7 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Cormorant_Garamond, IBM_Plex_Mono } from "next/font/google";
 import { Footer } from "@/components/Footer";
 import { ConsoleGreeting } from "@/components/Secrets";
-import { SoundToggle } from "@/components/SoundToggle";
+import { AmbientSound } from "@/components/AmbientSound";
 import "./globals.css";
 
 const mono = IBM_Plex_Mono({
@@ -58,8 +58,8 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <body className="crt min-h-full flex flex-col">
         <div hidden dangerouslySetInnerHTML={{ __html: SOURCE_COMMENT }} />
         <ConsoleGreeting />
-        <div className="absolute top-5 right-6 z-40">
-          <SoundToggle />
+        <div className="absolute top-3 right-3 z-40 sm:top-4 sm:right-4">
+          <AmbientSound />
         </div>
         <main className="relative z-10 flex flex-1 flex-col">{children}</main>
         <Footer />

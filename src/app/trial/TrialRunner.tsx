@@ -1,5 +1,6 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 type PublicQuestion = {
@@ -24,6 +25,7 @@ async function post(url: string, body: unknown = {}) {
  * courtesy; the server's deadline is the one that counts.
  */
 export function TrialRunner({ initial }: { initial: State }) {
+  const router = useRouter();
   const [state, setState] = useState<State>(initial);
   const [picked, setPicked] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -32,18 +34,18 @@ export function TrialRunner({ initial }: { initial: State }) {
 
   const go = useCallback((s: State) => {
     if (s.phase === "done") {
-      window.location.assign(`/verdict/${s.attemptId}`);
+      router.replace(`/verdict/${s.attemptId}`);
       return;
     }
     setPicked(null);
     setState(s);
-  }, []);
+  }, [router]);
 
   const begin = async () => {
     setError(null);
     const r = await post("/api/attempt/start");
     if (!r.ok) {
-      if (r.next) window.location.assign(r.next);
+      if (r.next) router.replace(r.next);
       else setError(r.error);
       return;
     }
@@ -82,10 +84,10 @@ export function TrialRunner({ initial }: { initial: State }) {
         await new Promise((ok) => setTimeout(ok, 800));
         r = await post("/api/attempt/submit");
       }
-      if (r.ok && r.phase === "done") window.location.assign(`/verdict/${r.attemptId}`);
-      else window.location.reload();
+      if (r.ok && r.phase === "done") router.replace(`/verdict/${r.attemptId}`);
+      else router.refresh();
     })();
-  }, [remaining, state.phase]);
+  }, [remaining, state.phase, router]);
 
   // Keys 1–4 or A–D pick an option.
   useEffect(() => {

@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { checkout } from "@/components/checkout";
 import { Decrypt } from "@/components/Decrypt";
@@ -112,6 +113,7 @@ function NotYet({ retakeAt }: { retakeAt: string }) {
 }
 
 function Seen(p: Props) {
+  const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -134,6 +136,7 @@ function Seen(p: Props) {
     setError(null);
     const err = await checkout(
       { purpose: "registration", attemptId: p.attemptId, name: String(f.get("name") ?? ""), email: String(f.get("email") ?? "") },
+      router.push,
       () => setBusy(false),
     );
     if (err) {
@@ -165,7 +168,7 @@ function Seen(p: Props) {
         </div>
         {error && <p role="alert" className="border-l-2 border-blood pl-4 font-mono text-[12px] text-bone">{error}</p>}
         <button type="submit" disabled={busy} className="btn-ritual w-full sm:w-auto">
-          {busy ? "Opening…" : `Pay ${p.price.charge} and register`}
+          {busy ? "Opening the gate…" : `Pay ${p.price.charge} and register`}
         </button>
       </form>
     </div>

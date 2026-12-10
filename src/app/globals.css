@@ -15,6 +15,7 @@
   --color-bone: var(--bone);
   --color-ash: var(--ash);
   --color-blood: var(--blood);
+  --color-gold: #b8923f;
   --font-mono: var(--font-plex-mono), ui-monospace, monospace;
   --font-serif: var(--font-cormorant), Georgia, serif;
 }
@@ -245,3 +246,69 @@ button:focus-visible {
 
 /* Terminal print-out */
 .terminal-line { white-space: pre-wrap; }
+
+/* The hum's indicator breathes with it. */
+.hum-dot {
+  animation: hum 3.2s ease-in-out infinite;
+  box-shadow: 0 0 6px var(--blood);
+}
+@keyframes hum {
+  0%, 100% { opacity: 0.45; }
+  50% { opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hum-dot { animation: none; }
+}
+
+/* ── The Riddle: The Hollow Meridian (a digitised society ledger) ─────── */
+.hm {
+  font-family: var(--font-serif);
+  font-size: 19px;
+  line-height: 1.7;
+  color: var(--bone);
+}
+.hm p { margin: 0 0 1.1em; }
+.hm hr { border: 0; border-top: 1px solid #3a2f1d; margin: 2.4em 0; }
+.hm em { color: #f2eee6; }
+.hm-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+.hm table { width: 100%; border-collapse: collapse; font-size: 16px; }
+.hm th, .hm td { text-align: left; padding: 8px 10px; border-bottom: 1px solid #2c2416; vertical-align: top; }
+.hm th { color: #b8923f; font-family: var(--font-mono); font-weight: 400; letter-spacing: 0.14em; font-size: 10px; text-transform: uppercase; }
+.hm-redact { background: var(--bone); color: var(--bone); user-select: none; border-radius: 2px; }
+.hm pre {
+  font-family: var(--font-mono);
+  font-size: 14px;
+  line-height: 1.7;
+  color: #efe6cf;
+  background: #0b0906;
+  border: 1px solid #2c2416;
+  padding: 16px 18px;
+  margin: 0 0 1.4em;
+  white-space: pre-wrap;
+  word-break: break-all;
+}
+.hm pre.hm-strand { font-size: 19px; letter-spacing: 0.14em; text-align: center; }
+.hm pre.hm-archive { font-size: 12px; }
+.hm-end { font-family: var(--font-mono); color: #b8923f; font-size: 12px; letter-spacing: 0.2em; margin-bottom: 4px; }
+.hm-right { text-align: right; margin: -1em 0 1.2em; }
+.hm-margin { border-left: 2px solid var(--blood); padding-left: 16px; color: var(--ash); font-style: italic; margin: 1.6em 0; }
+.hm-dim { color: var(--ash); font-style: italic; }
+.hm-folio { font-weight: 300; font-style: italic; color: var(--ash); font-size: 1.15em; margin: 0 0 1em; }
+.hm-seal { display: block; width: 150px; margin: 1.6em auto; animation: hm-flicker 7s infinite; }
+.hm-flicker { animation: hm-flicker 9s infinite; }
+.hm td.hm-l { color: #b8923f; font-size: 18px; text-align: center; }
+.hm td.hm-c { font-family: var(--font-mono); font-size: 13px; letter-spacing: 0.06em; }
+@keyframes hm-flicker {
+  0%, 92%, 100% { opacity: 1; }
+  93% { opacity: 0.55; }
+  95% { opacity: 0.9; }
+  97% { opacity: 0.4; }
+}
+@media (max-width: 560px) {
+  .hm { font-size: 17px; }
+  .hm pre { font-size: 13px; padding: 14px; }
+  .hm pre.hm-strand { font-size: 15px; letter-spacing: 0.08em; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hm-seal, .hm-flicker { animation: none; }
+}

@@ -1,10 +1,9 @@
 import { cookies } from "next/headers";
 import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
-import { attemptToken, readAttemptToken } from "@/lib/crypto";
+import { readAttemptToken } from "@/lib/crypto";
 import { loadAttempt, testEligibility } from "@/lib/attempts";
-import { receiptEmail, sendMail, testLinkBlock } from "@/lib/email";
-import { trialLink } from "@/lib/fulfil";
+import { resendTrialLink } from "@/lib/fulfil";
 import { visitorCountry, visitorCurrency } from "@/lib/geo";
 import { COOKIE_TRIAL, fail, limit, parse } from "@/lib/http";
 import { quote } from "@/lib/money";
@@ -38,24 +37,7 @@ export async function POST(req: NextRequest) {
 
     if (elig.kind === "pending") {
       // Never hand an existing attempt to whoever typed an email: re-send it to the inbox instead.
-      if (await store.rateLimit(`resend:${user.email}`, 3, 3600)) {
-        const pay = await store.getPayment(elig.attempt.payment_id);
-        const block = testLinkBlock(trialLink(attemptToken(elig.attempt.id)), elig.attempt.expires_at);
-        if (pay)
-          await sendMail(
-            receiptEmail({
-              to: user.email,
-              name: user.name,
-              item: "Reasoning test — one attempt (link re-sent)",
-              amount: pay.display_price,
-              paymentId: pay.razorpay_payment_id ?? "—",
-              orderId: pay.razorpay_order_id,
-              paidAt: pay.verified_at ?? pay.created_at,
-              extraHtml: block.html,
-              extraText: block.text,
-            }),
-          );
-      }
+      if (await store.rateLimit(`resend:${user.email}`, 3, 3600)) await resendTrialLink(user, elig.attempt);
       return fail("You already hold an unused attempt. Its link has been sent to your email again.", 409, { code: "pending" });
     }
     if (elig.kind === "wait") {

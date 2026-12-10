@@ -2,6 +2,7 @@ import "server-only";
 import { PASS_MARK } from "./questions/engine";
 import { TOKEN_LIFETIME_MS } from "./attempts";
 import { attemptToken, participantId } from "./crypto";
+import { riddleLink } from "./riddle/access";
 import { receiptEmail, registrationEmail, sendMail, testLinkBlock } from "./email";
 import { env } from "./env";
 import { formatMoney, CURRENCIES } from "./money";
@@ -90,7 +91,9 @@ export async function fulfil(payment: Payment, razorpayPaymentId: string): Promi
               paidAt: p.verified_at ?? new Date().toISOString(),
             }),
           );
-          await sendMail(registrationEmail({ to: email, name, participantId: registration.participant_id }));
+          await sendMail(
+            registrationEmail({ to: email, name, participantId: registration.participant_id, link: riddleLink(registration.participant_id) }),
+          );
         }
         return { kind: "registration", registration };
       } catch (e) {
@@ -118,4 +121,28 @@ export async function fulfil(payment: Payment, razorpayPaymentId: string): Promi
   });
   if (refund.status === "processed") await store.markRefunded(p.id);
   return { kind: "duplicate-refunded" };
+}
+
+/**
+ * Re-send the link to an attempt that is paid for but not finished. Used when
+ * someone pays again by mistake, or asks at /resume. The link only ever goes
+ * to the inbox, never to whoever typed the address.
+ */
+export async function resendTrialLink(user: { email: string; name: string }, attempt: Attempt): Promise<void> {
+  const pay = await store.getPayment(attempt.payment_id);
+  if (!pay) return;
+  const block = testLinkBlock(trialLink(attemptToken(attempt.id)), attempt.expires_at);
+  await sendMail(
+    receiptEmail({
+      to: user.email,
+      name: user.name,
+      item: "Reasoning test — one attempt (link re-sent)",
+      amount: charged(pay),
+      paymentId: pay.razorpay_payment_id ?? "—",
+      orderId: pay.razorpay_order_id,
+      paidAt: pay.verified_at ?? pay.created_at,
+      extraHtml: block.html,
+      extraText: block.text,
+    }),
+  );
 }

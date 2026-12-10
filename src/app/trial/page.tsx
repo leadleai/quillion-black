@@ -14,7 +14,8 @@ export default async function Trial() {
   if (!attempt) {
     return (
       <Quiet line="No attempt is waiting for you.">
-        If you have paid, open the link in your receipt email on this device. Otherwise, begin at{" "}
+        If you have paid, open the link in your receipt email, or{" "}
+        <Link href="/resume" className="underline decoration-blood underline-offset-4">have it sent again</Link>. Otherwise, begin at{" "}
         <Link href="/threshold" className="underline decoration-blood underline-offset-4">the Threshold</Link>.
       </Quiet>
     );

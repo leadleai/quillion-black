@@ -44,3 +44,6 @@ next-env.d.ts
 
 # local development store and email outbox
 .data/
+
+# The Hollow Meridian: answers and builder (never commit; the repo is public)
+/riddle-src/

@@ -60,6 +60,10 @@ export const env = {
   get appSecret() {
     return required("APP_SECRET", "secrets") || "dev-only-secret-do-not-use-in-production";
   },
+  /** Decrypts The Riddle's pages (src/lib/riddle/sealed.generated.ts). 64 hex characters. */
+  get riddleKey() {
+    return required("RIDDLE_KEY", "The Riddle");
+  },
   get adminPassword() {
     return required("ADMIN_PASSWORD", "secrets") || (isProd ? "" : "admin");
   },

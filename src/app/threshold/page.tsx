@@ -46,7 +46,6 @@ export default async function Threshold() {
           Allowed 24 hours after your previous attempt, at {test.display} each time.
         </Fact>
         <Fact label="Age">You must be 18 or older.</Fact>
-        <Fact label="Nature">A reasoning challenge for entertainment, not a clinical IQ assessment.</Fact>
       </dl>
 
       <ThresholdForm chargeDisplay={test.chargeDisplay} />
@@ -59,6 +58,10 @@ export default async function Threshold() {
         and{" "}
         <Link href="/pricing" className="underline decoration-blood underline-offset-4">
           Pricing
+        </Link>
+        . Already paid?{" "}
+        <Link href="/resume" className="underline decoration-blood underline-offset-4">
+          Find your attempt
         </Link>
         .
       </p>

@@ -20,7 +20,7 @@ whose keys are missing is replaced by a clearly-labelled local stand-in:**
 
 | Missing | Stand-in (dev only) |
 | --- | --- |
-| Razorpay keys | `/dev/checkout`: a simulator page that signs a fake payment, which then goes through the real signature check in `/api/payments/verify` |
+| Razorpay keys | `/dev/checkout`: a themed payment sandbox (marked "Sandbox", collects nothing) that signs a fake payment, which then goes through the real signature check in `/api/payments/verify`. It has a Pay and a Decline button so both outcomes can be tried |
 | Supabase keys | A file store at `.data/dev-store.json` that enforces the same rules (unique email, one attempt per payment, no re-answering) |
 | Resend key | Emails are saved to `.data/outbox` and shown at `/dev/outbox` |
 | `ADMIN_PASSWORD` | `/admin` password is `admin` |
@@ -89,6 +89,7 @@ variables in Project → Settings → Environment Variables.
 | `EMAIL_FROM` | yes | Sender address on a Resend-verified domain |
 | `APP_SECRET` | yes | Signs attempt links and admin sessions |
 | `ADMIN_PASSWORD` | yes | `/admin` password |
+| `RIDDLE_KEY` | yes | Decrypts The Riddle's pages. Must be the key `npm run riddle:build` used (it is in your `.env.local`) |
 
 No secret is ever sent to the browser.
 
@@ -97,7 +98,30 @@ No secret is ever sent to the browser.
 ## How it works
 
 **Flow:** `/` → `/threshold` (facts, name + email, two checkboxes) → Razorpay
-→ `/trial` → `/verdict/[id]` → (90+) Razorpay → `/sealed/[participantId]`.
+Checkout (or the dev sandbox) → `/payment/verifying` → `/paid` (receipt) →
+`/trial` → `/verdict/[id]` → (90+) Razorpay → `/payment/verifying` →
+`/sealed/[participantId]`. A failed or declined payment goes to
+`/payment/failed`.
+
+**After paying.** Checkout hands the signed result to `/payment/verifying`
+(through `sessionStorage`), which shows a short
+terminal sequence while `/api/payments/verify` checks it, then moves on. The
+receipt page `/paid` shows the item, amount, payment and order ids, time
+(IST), and how long the attempt stays valid. The same link is emailed.
+
+**Lost the link?** `/resume` takes an email address and resends the attempt
+link if there is an unused paid attempt for it. It always answers the same
+way, so it cannot be used to check whether an email has paid. Paying again
+while an attempt is unused does not charge: the link is resent instead.
+
+**Sound.** A low synthesised hum (Web Audio, no audio files) plays on every
+page by default and carries across pages, because navigation stays inside the
+app. Browsers, iOS Safari especially, do not allow sound before the visitor
+touches the page, so it starts on the first tap, click or key press. On iOS it
+uses the playback audio session, so it plays even with the silent switch on.
+It pauses while the tab is hidden. A small "Sound · on" control stays in the
+top corner: accessibility rules (WCAG 1.4.2) require a way to stop audio that
+plays on its own, and the choice is remembered.
 
 **Payments.** Orders are created only on the server (`/api/checkout`), at a
 price computed by the same function that rendered it (`src/lib/money.ts`).
@@ -163,6 +187,36 @@ refunds, with CSV export per table and a **Refund** button that issues a full
 refund through Razorpay. A refund marks the payment refunded, cancels a
 registration it paid for, and voids an unused attempt.
 
+**The Riddle** (`/riddle`). The Hollow Meridian, a chain of puzzles that
+registered participants solve, page by page, from a poster to a final
+encrypted message. No spoilers here, because this repository is public:
+
+- **Participants only.** Paying for registration sets a signed pass cookie;
+  the registration email also carries a personal "Enter the Riddle" link for
+  other devices, and `/riddle` can resend it. Every riddle request checks
+  that the registration is still active, so a refund closes the door. Anyone
+  else gets a "participants only" page, and every other riddle address
+  answers 404.
+- **Nothing in the repository gives it away.** The pages, door addresses and
+  ciphers are stored encrypted in `src/lib/riddle/sealed.generated.ts` and
+  decrypted on the server with `RIDDLE_KEY`. The poster art is in
+  `poster.generated.ts`; its hidden line is added on each request using
+  `SITE_URL`. Code under `src/app/riddle` holds no answers.
+- **The private source** is the git-ignored folder `riddle-src/`: the
+  riddle author's brief and `build.mjs`, which recomputes every cipher,
+  checks it against the brief, re-encrypts the finale and writes the two
+  generated files (`npm run riddle:build`). **Back that folder and your
+  `RIDDLE_KEY` up somewhere safe.** Without them the riddle cannot be
+  rebuilt, only served.
+- **Time gates.** `riddle.config.ts` holds an opening time for the start
+  and for each folio. Before its time, a door answers 404 even to someone
+  who knows its address. Empty means open now.
+- The pages share the site's layout (hum included) with the riddle's own
+  ledger styling, and are `noindex`.
+
+**Pages.** Themed 404 and error pages. The error page tells a visitor who was
+paying that nothing is lost and where to look.
+
 **Operator details** live only in **`site.config.ts`**. They appear only on
 `/contact`, and empty fields are hidden.
 
@@ -199,6 +253,15 @@ registration it paid for, and voids an unused attempt.
       arrive and the webhook marks the refund processed.
 - [ ] If you are GST-registered, check whether receipts need your legal name
       and GSTIN (the email template has a quiet footer for this).
+- [ ] **The Riddle:** put the real contact address in `CONTACT` at the top
+      of `riddle-src/build.mjs`, run `npm run riddle:build`, and commit the
+      two regenerated files. (The final message names it; a placeholder is
+      there now.)
+- [ ] **The Riddle:** add `RIDDLE_KEY` (from `.env.local`) to Vercel, set the
+      opening times in `riddle.config.ts`, and check the facts the knowledge
+      folios rely on against two sources, as the riddle's brief asks.
+- [ ] **The Riddle:** have two people play it cold before launch, and note
+      where they get stuck.
 - [ ] Read the Terms, Refund and Privacy pages once more against what you
       actually intend to do. They are written to match this build.
 
@@ -210,4 +273,5 @@ npm run build      # production build
 npm start          # serve the production build
 npm run lint
 npx tsc --noEmit   # typecheck
+npm run riddle:build   # rebuild The Riddle's encrypted pages (needs riddle-src/)
 ```

@@ -20,7 +20,8 @@
     ],
     "paths": {
       "@/*": ["./src/*"],
-      "@site": ["./site.config.ts"]
+      "@site": ["./site.config.ts"],
+      "@riddle-config": ["./riddle.config.ts"]
     }
   },
   "include": [

@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
 import { fulfil } from "@/lib/fulfil";
 import { fail, limit, parse, trialCookie } from "@/lib/http";
+import { riddleCookie } from "@/lib/riddle/access";
 import { confirmPayment, verifyCheckoutSignature } from "@/lib/razorpay";
 import { store } from "@/lib/store";
 
@@ -33,12 +34,14 @@ export async function POST(req: NextRequest) {
 
     const result = await fulfil(payment, body.paymentId);
     if (result.kind === "test") {
-      const res = NextResponse.json({ ok: true, next: "/trial" });
+      const res = NextResponse.json({ ok: true, next: "/paid" });
       res.cookies.set(trialCookie(result.token));
       return res;
     }
     if (result.kind === "registration") {
-      return NextResponse.json({ ok: true, next: `/sealed/${encodeURIComponent(result.registration.participant_id)}` });
+      const res = NextResponse.json({ ok: true, next: `/sealed/${encodeURIComponent(result.registration.participant_id)}` });
+      if (result.registration.status === "active") res.cookies.set(riddleCookie(result.registration.participant_id));
+      return res;
     }
     return fail("Already registered — this payment is being refunded in full.", 409, {
       next: "/payment/failed?reason=duplicate",
