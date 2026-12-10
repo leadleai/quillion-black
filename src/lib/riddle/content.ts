@@ -50,12 +50,13 @@ export const ledgerSlug = () => content().ledger;
 export type Resolved = { kind: "page"; slug: string; page: RiddlePage } | { kind: "alias"; to: string } | null;
 
 /** A door, an alias of a door, or nothing. A door that has not opened yet is nothing. */
-export function resolve(slug: string): Resolved {
+export function resolve(slug: string, ignoreSchedule = false): Resolved {
   const c = content();
+  const shut = (stage: RiddleStage) => !ignoreSchedule && opensAt(stage) !== null;
   const page = Object.hasOwn(c.pages, slug) ? c.pages[slug] : undefined;
-  if (page) return opensAt(page.stage) ? null : { kind: "page", slug, page };
+  if (page) return shut(page.stage) ? null : { kind: "page", slug, page };
   const to = Object.hasOwn(c.aliases, slug) ? c.aliases[slug] : undefined;
-  if (to && !opensAt(c.pages[to].stage)) return { kind: "alias", to };
+  if (to && !shut(c.pages[to].stage)) return { kind: "alias", to };
   return null;
 }
 

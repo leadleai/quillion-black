@@ -1,6 +1,7 @@
 import "server-only";
 import { createHmac } from "node:crypto";
 import { cookies } from "next/headers";
+import { isAdmin } from "../admin";
 import { safeEqual } from "../crypto";
 import { env } from "../env";
 import { store, type Registration } from "../store";
@@ -40,8 +41,21 @@ export const riddleCookie = (participantId: string) => ({
 
 export const riddleLink = (participantId: string) => `${env.siteUrl}/api/riddle/enter?k=${riddleToken(participantId)}`;
 
+/**
+ * TEMPORARY — owner preview. While signed in to /admin, the operator can walk
+ * the whole riddle, ignoring opening times. Remove this, its uses, and the
+ * "Open the Riddle" link in src/app/admin/page.tsx when it is no longer needed.
+ */
+export const OPERATOR_ID = "OPERATOR";
+export async function isOperator(): Promise<boolean> {
+  return isAdmin();
+}
+
 /** The visitor's active registration, or null. */
 export async function riddleAccess(): Promise<Registration | null> {
+  if (await isOperator()) {
+    return { id: OPERATOR_ID, user_id: "", email: "", name: "Operator", attempt_id: "", payment_id: "", participant_id: OPERATOR_ID, status: "active", created_at: "" };
+  }
   const pid = readRiddleToken((await cookies()).get(COOKIE_RIDDLE)?.value);
   if (!pid) return null;
   const reg = await store.getRegistrationByParticipant(pid);

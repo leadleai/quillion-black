@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
-import { riddleAccess } from "@/lib/riddle/access";
+import { isOperator, riddleAccess } from "@/lib/riddle/access";
 import { resolve } from "@/lib/riddle/content";
 import { CodexGate } from "../CodexGate";
 import { DoorBox } from "../DoorBox";
@@ -13,7 +13,7 @@ import { Folio } from "../Folio";
  */
 async function find(slug: string[]) {
   if (slug.length !== 1 || !(await riddleAccess())) return null;
-  return resolve(slug[0]);
+  return resolve(slug[0], await isOperator());
 }
 
 export async function generateMetadata({ params }: PageProps<"/riddle/[...slug]">): Promise<Metadata> {

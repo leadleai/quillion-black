@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { riddleAccess } from "@/lib/riddle/access";
+import { isOperator, riddleAccess } from "@/lib/riddle/access";
 import { opensAt } from "@/lib/riddle/content";
 import { Folio } from "./Folio";
 import { RiddleResend } from "./RiddleResend";
@@ -29,7 +29,7 @@ export default async function RiddleEntrance() {
   }
 
   const start = opensAt("start");
-  if (start) {
+  if (start && !(await isOperator())) {
     return (
       <Folio title="The hour has not come">
         <p className="text-center italic text-ash">

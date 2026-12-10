@@ -37,6 +37,10 @@ export default async function Admin({ searchParams }: PageProps<"/admin">) {
         <div className="flex items-center gap-6">
           {devFallback.database && <span className="text-blood">Local dev store</span>}
           {devFallback.payments && <span className="text-blood">Payments simulated</span>}
+          {/* TEMPORARY owner preview of The Riddle — see isOperator() in src/lib/riddle/access.ts */}
+          <Link href="/riddle" className="border border-blood px-3 py-1.5 uppercase tracking-[0.2em] text-bone hover:bg-blood/20">
+            Open the Riddle
+          </Link>
           <LogoutButton />
         </div>
       </div>
